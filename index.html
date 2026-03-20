@@ -2,86 +2,68 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>Stardust Genesis: Builder</title>
+    <title>Stardust Genesis: Multiplayer</title>
     <style>
         :root { --p-lava: #ff2200; --atmo-color: rgba(120, 220, 255, 0); }
         body { background: #000005; color: #f0f0f0; font-family: 'Consolas', monospace; margin: 0; overflow: hidden; user-select: none; }
         
-        .star { position: absolute; background: #fff; border-radius: 50%; opacity: 0.5; animation: blink var(--d) infinite; z-index: 0; }
+        /* 背景の星：復活 */
+        #star-field { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+        .star { position: absolute; background: #fff; border-radius: 50%; opacity: 0.5; animation: blink var(--d) infinite; }
         @keyframes blink { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
 
         #game-container { display: flex; height: 100vh; position: relative; z-index: 1; }
         #visual-pane { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #0a0a1a 0%, #000 100%); position: relative; }
         
-        /* 惑星の土台 */
-        #planet-base {
-            position: relative; width: 350px; height: 350px; border-radius: 50%;
-            box-shadow: 0 0 60px -10px var(--atmo-color), inset 0 0 40px var(--atmo-color);
-            transition: 1.5s ease;
-        }
+        /* 左右矢印 */
+        .nav-arrow { position: absolute; top: 50%; transform: translateY(-50%); font-size: 50px; color: #333; cursor: pointer; transition: 0.3s; z-index: 10; padding: 20px; border: none; background: none; }
+        .nav-arrow.unlocked { color: #fff; text-shadow: 0 0 10px #fff; }
+        #arrow-left { left: 10px; }
+        #arrow-right { right: 10px; }
 
-        #planet-container { 
-            position: relative; width: 100%; height: 100%; border-radius: 50%; 
-            overflow: hidden; cursor: pointer; background: var(--p-lava); 
-            box-shadow: inset -30px -30px 60px rgba(0,0,0,0.8);
-        }
-        
-        #ocean-layer { 
-            position: absolute; width: 106%; height: 106%; top: -3%; left: -3%; 
-            background: #1a3a8a; opacity: 0; z-index: 1; transition: 1.5s ease; 
-        }
-        
-        /* 陸地レイヤー：ここに一括でフィルターをかけることで、重なった影の不自然さを消す */
-        #land-layer { 
-            position: absolute; inset: 0; z-index: 2; pointer-events: none; 
-            filter: drop-shadow(4px 4px 2px rgba(0,0,0,0.4));
-        }
-        .island { 
-            position: absolute; background: #2d6a4f; transform: translate(-50%, -50%); 
-        }
-        
+        /* 惑星 */
+        #planet-base { position: relative; width: 350px; height: 350px; border-radius: 50%; box-shadow: 0 0 60px -10px var(--atmo-color), inset 0 0 40px var(--atmo-color); transition: 1.5s ease; }
+        #planet-container { position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; cursor: pointer; background: var(--p-lava); box-shadow: inset -30px -30px 60px rgba(0,0,0,0.8); }
+        #ocean-layer { position: absolute; width: 106%; height: 106%; top: -3%; left: -3%; background: #1a3a8a; opacity: 0; z-index: 1; transition: 1.5s ease; }
+        #land-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; filter: drop-shadow(4px 4px 2px rgba(0,0,0,0.4)); }
+        .island { position: absolute; background: #2d6a4f; transform: translate(-50%, -50%); }
         .city-light { position: absolute; background: #fffde0; border-radius: 50%; box-shadow: 0 0 3px #fff; opacity: 0; }
 
-        /* UI */
-        #ui-pane { width: 400px; background: rgba(5, 5, 10, 0.95); padding: 20px; border-left: 1px solid #222; display: flex; flex-direction: column; gap: 15px; overflow-y: auto; }
-        .section-title { font-size: 12px; color: #666; border-bottom: 1px solid #333; padding-bottom: 5px; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .card { background: #0a0a15; border: 1px solid #222; padding: 10px; border-radius: 4px; }
-        
-        button { width: 100%; padding: 8px; background: #151530; color: #fff; border: 1px solid #335; cursor: pointer; font-size: 11px; }
-        button:disabled { background: #050505; color: #333; border-color: #111; cursor: not-allowed; }
+        /* 左下：マルチ・チャットエリア */
+        #multi-zone { position: absolute; bottom: 20px; left: 20px; width: 280px; display: flex; flex-direction: column; gap: 10px; z-index: 100; }
+        #room-info { background: rgba(20, 20, 40, 0.8); padding: 10px; border: 1px solid #444; border-radius: 4px; font-size: 12px; }
+        #chat-box { background: rgba(0, 0, 0, 0.7); border: 1px solid #333; height: 120px; overflow-y: auto; padding: 5px; font-size: 11px; display: flex; flex-direction: column; gap: 4px; }
+        #chat-input { background: #111; border: 1px solid #444; color: #fff; padding: 5px; font-size: 11px; }
 
-        /* 編集モード用 */
-        #edit-overlay { 
-            position: absolute; top: 20px; background: rgba(0,0,0,0.8); border: 1px solid #fbbf24; 
-            padding: 15px; border-radius: 8px; display: none; text-align: center; z-index: 100;
-        }
-        #ok-btn { background: #fbbf24; color: #000; font-weight: bold; border: none; padding: 10px 30px; margin-top: 10px; cursor: pointer; }
+        /* 右側UI */
+        #ui-pane { width: 380px; background: rgba(5, 5, 10, 0.95); padding: 20px; border-left: 1px solid #222; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+        .card { background: #0a0a15; border: 1px solid #222; padding: 10px; border-radius: 4px; }
+        button { width: 100%; padding: 8px; background: #151530; color: #fff; border: 1px solid #335; cursor: pointer; font-size: 11px; margin-top: 5px; }
+        button:disabled { background: #050505; color: #333; cursor: not-allowed; }
+
+        /* 演出 */
+        .popup { position: absolute; color: #fbbf24; font-weight: bold; pointer-events: none; animation: pfade 0.8s forwards; z-index: 200; font-size: 20px; }
+        @keyframes pfade { 0% { opacity:1; transform:translateY(0); } 100% { opacity:0; transform:translateY(-40px); } }
+        #notif { position: absolute; top: 10%; background: #fbbf24; color: #000; padding: 10px 30px; border-radius: 4px; font-weight: bold; display: none; z-index: 300; }
+        #edit-overlay { position: absolute; top: 20px; background: rgba(0,0,0,0.9); border: 2px solid #fbbf24; padding: 15px; border-radius: 8px; display: none; z-index: 100; text-align: center; }
     </style>
 </head>
 <body>
 
-<script>
-    for(let i=0; i<150; i++) {
-        const star = document.createElement('div');
-        star.className = 'star';
-        star.style.width = star.style.height = (Math.random() * 2) + 'px';
-        star.style.top = Math.random() * 100 + '%';
-        star.style.left = Math.random() * 100 + '%';
-        star.style.setProperty('--d', (Math.random() * 3 + 2) + 's');
-        document.body.appendChild(star);
-    }
-</script>
+<div id="star-field"></div>
 
 <div id="game-container">
     <div id="visual-pane">
+        <button id="arrow-left" class="nav-arrow" onclick="movePlanet(-1)">◀</button>
+        <button id="arrow-right" class="nav-arrow" onclick="movePlanet(1)">▶</button>
+        
+        <div id="notif"></div>
         <div id="p-name" style="font-size: 40px; color: #f33; font-weight: bold;">1c</div>
-        <div style="font-size: 28px; color: #fbbf24; font-weight: bold; margin-bottom: 15px;"><span id="energy">0</span> STAR</div>
+        <div style="font-size: 28px; color: #fbbf24; font-weight: bold; margin-bottom: 10px;"><span id="energy">0</span> STAR</div>
         
         <div id="edit-overlay">
-            <div style="font-size: 14px; color: #fbbf24;">LAND EDIT MODE</div>
-            <div style="font-size: 12px;">Remaining: <span id="land-count">0</span></div>
-            <button id="ok-btn" onclick="finishEdit()">OK</button>
+            <div style="color:#fbbf24">設置モード: 残り <span id="land-count">0</span></div>
+            <button onclick="finishEdit()" style="background:#fbbf24; color:#000; border:none; padding:5px 20px; margin-top:5px; cursor:pointer; font-weight:bold;">OK</button>
         </div>
 
         <div id="planet-base">
@@ -90,38 +72,63 @@
                 <div id="land-layer"></div>
             </div>
         </div>
-        <div id="mode-hint" style="margin-top:15px; font-size:11px; color:#666;"></div>
+
+        <div id="multi-zone">
+            <div id="room-info">
+                ROOM: <span id="current-room">-----</span><br>
+                <input type="text" id="room-input" placeholder="5桁の番号を入力" style="width:100px; background:#000; color:#fff; border:1px solid #555; font-size:10px;">
+                <button onclick="joinRoom()" style="width:50px; padding:2px; margin:0; display:inline;">入室</button>
+            </div>
+            <div id="chat-box"><div>SYSTEM: 部屋に入るとチャットが可能です</div></div>
+            <input type="text" id="chat-input" placeholder="メッセージを入力..." onkeydown="if(event.key==='Enter') sendChat()">
+        </div>
     </div>
 
     <div id="ui-pane">
-        <div class="section-title">RESOURCES</div>
-        <div class="grid">
-            <div class="card"><div>クリック</div><div id="lv-click" style="font-size:10px;color:#555">Lv.0</div><button id="btn-click" onclick="upgrade('click')"></button></div>
-            <div class="card"><div>自動採掘</div><div id="lv-auto" style="font-size:10px;color:#555">Lv.0</div><button id="btn-auto" onclick="upgrade('auto')"></button></div>
-        </div>
-        <div class="section-title">TERRAFORMING</div>
-        <div class="grid" id="tf-grid"></div>
+        <div style="font-size:12px; color:#666; border-bottom:1px solid #333">UPGRADES</div>
+        <div class="card"><div>クリック</div><div id="lv-click" style="font-size:10px;color:#555">Lv.0</div><button id="btn-click" onclick="upgrade('click')"></button></div>
+        <div class="card"><div>自動採掘</div><div id="lv-auto" style="font-size:10px;color:#555">Lv.0</div><button id="btn-auto" onclick="upgrade('auto')"></button></div>
+        <div style="font-size:12px; color:#666; border-bottom:1px solid #333; margin-top:10px;">TERRAFORMING</div>
+        <div id="tf-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:5px;"></div>
     </div>
 </div>
 
 <script>
-    let energy = 0, cLvl = 0, aLvl = 0, mult = 1;
-    let devLvl = { atmo: 0, ocean: 0, land: 0, civ: 0 };
+    // 星の生成
+    const field = document.getElementById('star-field');
+    for(let i=0; i<150; i++){
+        const s = document.createElement('div');
+        s.className = 'star';
+        s.style.width = s.style.height = Math.random()*2+'px';
+        s.style.top = Math.random()*100+'%'; s.style.left = Math.random()*100+'%';
+        s.style.setProperty('--d', (Math.random()*3+2)+'s');
+        field.appendChild(s);
+    }
+
+    let energy = 0, cLvl = 0, aLvl = 0, mult = 1, currentP = 1, unlockedP = 1;
+    let devLvl = { atmo:0, ocean:0, land:0, civ:0 };
     let landStocks = 0, isEditMode = false;
-    const baseCosts = { atmo: 200, ocean: 1000, land: 5000, civ: 20000 };
+    const baseCosts = { atmo:200, ocean:1000, land:5000, civ:20000 };
 
     function handlePlanetClick(e) {
-        if (isEditMode) {
-            if (landStocks > 0) {
-                createIsland(e);
-                landStocks--;
-                document.getElementById('land-count').textContent = landStocks;
-            }
-        } else {
-            energy += (1 + cLvl) * mult;
-            showPopup(e.clientX, e.clientY, `+${(1 + cLvl) * mult}`);
+        if(isEditMode && landStocks > 0) {
+            createIsland(e);
+            landStocks--;
+            document.getElementById('land-count').textContent = landStocks;
+        } else if(!isEditMode) {
+            let gain = (1 + cLvl) * mult;
+            energy += gain;
+            showPopup(e.clientX, e.clientY, `+${gain}`);
             updateUI();
         }
+    }
+
+    function showPopup(x, y, txt) {
+        const p = document.createElement('div');
+        p.className = 'popup'; p.textContent = txt;
+        p.style.left = x + 'px'; p.style.top = y + 'px';
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 800);
     }
 
     function createIsland(e) {
@@ -130,90 +137,109 @@
         const y = ((e.clientY - rect.top) / rect.height) * 100;
         const isl = document.createElement('div');
         isl.className = 'island';
-        const size = Math.random() * 70 + 40;
-        isl.style.width = size + 'px'; isl.style.height = (size * (Math.random() * 0.6 + 0.4)) + 'px';
-        isl.style.left = x + '%'; isl.style.top = y + '%';
-        const r = () => Math.random() * 40 + 30;
-        isl.style.borderRadius = `${r()}% ${r()}% ${r()}% ${r()}% / ${r()}% ${r()}% ${r()}% ${r()}%`;
-        isl.style.transform = `translate(-50%, -50%) rotate(${Math.random() * 360}deg)`;
-        for(let i=0; i<3; i++) {
+        const size = Math.random()*60+40;
+        isl.style.width = size+'px'; isl.style.height = (size*0.5)+'px';
+        isl.style.left = x+'%'; isl.style.top = y+'%';
+        isl.style.borderRadius = '40% 60% 50% 50% / 40% 40% 60% 60%';
+        isl.style.transform = `translate(-50%, -50%) rotate(${Math.random()*360}deg)`;
+        for(let i=0; i<2; i++){
             const l = document.createElement('div');
             l.className = 'city-light';
-            l.style.width = l.style.height = (Math.random() * 2 + 1) + 'px';
-            l.style.left = (20 + Math.random() * 60) + '%'; l.style.top = (20 + Math.random() * 60) + '%';
+            l.style.width = l.style.height = '2px';
+            l.style.left = (20+Math.random()*60)+'%'; l.style.top = (20+Math.random()*60)+'%';
             isl.appendChild(l);
         }
         document.getElementById('land-layer').appendChild(isl);
     }
 
-    function finishEdit() {
-        isEditMode = false;
-        document.getElementById('edit-overlay').style.display = 'none';
-        updateUI();
+    function upgrade(t) {
+        let cost = (t==='click') ? Math.floor(50*Math.pow(1.5, cLvl)) : Math.floor(20*Math.pow(1.3, aLvl));
+        if(energy >= cost) { energy -= cost; if(t==='click') cLvl++; else aLvl++; updateUI(); }
     }
 
-    function showPopup(x, y, txt) {
-        const p = document.createElement('div');
-        p.className = 'click-popup'; p.textContent = txt;
-        p.style.cssText = `position:absolute; left:${x}px; top:${y}px; color:#fbbf24; font-weight:bold; pointer-events:none; animation:popup-fade 0.8s forwards;`;
-        document.body.appendChild(p);
-        setTimeout(() => p.remove(), 800);
-    }
-
-    function upgrade(type) {
-        let cost = (type === 'click') ? Math.floor(50 * Math.pow(1.5, cLvl)) : Math.floor(20 * Math.pow(1.3, aLvl));
-        if(energy >= cost) { energy -= cost; if(type === 'click') cLvl++; else aLvl++; updateUI(); }
-    }
-
-    function dev(type) {
-        const cost = Math.floor(baseCosts[type] * Math.pow(2.2, devLvl[type]));
-        if(energy >= cost && devLvl[type] < 5) {
-            energy -= cost; devLvl[type]++;
-            if(type === 'land') {
-                landStocks += 10;
-                isEditMode = true;
-                document.getElementById('edit-overlay').style.display = 'block';
-                document.getElementById('land-count').textContent = landStocks;
+    function dev(t) {
+        const cost = Math.floor(baseCosts[t] * Math.pow(2.2, devLvl[t]));
+        if(energy >= cost && devLvl[t] < 5) {
+            energy -= cost; devLvl[t]++;
+            if(t==='land') { landStocks += 10; isEditMode = true; document.getElementById('edit-overlay').style.display = 'block'; document.getElementById('land-count').textContent = landStocks; }
+            if(t==='civ' && devLvl.civ === 5 && unlockedP === 1) {
+                unlockedP = 2;
+                showNotification("2c が解放されました！");
             }
             updateUI();
         }
+    }
+
+    function finishEdit() { isEditMode = false; document.getElementById('edit-overlay').style.display = 'none'; updateUI(); }
+
+    function movePlanet(dir) {
+        let next = currentP + dir;
+        if(next >= 1 && next <= unlockedP) {
+            currentP = next;
+            document.getElementById('p-name').textContent = currentP + 'c';
+            // 本来はここで惑星ごとのデータを読み込む
+            updateUI();
+        }
+    }
+
+    function showNotification(txt) {
+        const n = document.getElementById('notif');
+        n.textContent = txt; n.style.display = 'block';
+        setTimeout(() => { n.style.display = 'none'; }, 3000);
+    }
+
+    function joinRoom() {
+        const val = document.getElementById('room-input').value;
+        if(val.length === 5) {
+            document.getElementById('current-room').textContent = val;
+            addChatMessage("SYSTEM", `部屋 ${val} に入室しました`);
+        }
+    }
+
+    function sendChat() {
+        const input = document.getElementById('chat-input');
+        if(input.value.trim() !== "") {
+            addChatMessage("YOU", input.value);
+            input.value = "";
+        }
+    }
+
+    function addChatMessage(user, msg) {
+        const box = document.getElementById('chat-box');
+        const div = document.createElement('div');
+        div.innerHTML = `<span style="color:#fbbf24">${user}:</span> ${msg}`;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
     }
 
     function updateUI() {
         document.getElementById('energy').textContent = Math.floor(energy).toLocaleString();
         const tfGrid = document.getElementById('tf-grid');
         tfGrid.innerHTML = '';
-        const labels = { atmo: '大気圏', ocean: '海洋', land: '陸地', civ: '文明' };
-        Object.keys(labels).forEach((key, i) => {
-            const cost = Math.floor(baseCosts[key] * Math.pow(2.2, devLvl[key]));
-            const isLocked = i > 0 && devLvl[Object.keys(labels)[i-1]] < 5;
-            const card = document.createElement('div');
-            card.className = `card`;
-            card.style.opacity = isLocked ? 0.2 : 1;
-            card.innerHTML = `<div>${labels[key]}</div><div style="font-size:10px;color:#555">Lv.${devLvl[key]}/5</div>
-                <button ${isLocked || devLvl[key]>=5 || energy < cost || isEditMode ? 'disabled' : ''} onclick="dev('${key}')">
-                ${devLvl[key] >= 5 ? 'MAX' : (isLocked ? 'LOCKED' : cost.toLocaleString() + ' STAR')}</button>`;
-            tfGrid.appendChild(card);
+        const keys = ['atmo', 'ocean', 'land', 'civ'], labels = {atmo:'大気', ocean:'海洋', land:'陸地', civ:'文明'};
+        keys.forEach((k, i) => {
+            const cost = Math.floor(baseCosts[k] * Math.pow(2.2, devLvl[k]));
+            const locked = i > 0 && devLvl[keys[i-1]] < 5;
+            tfGrid.innerHTML += `<div class="card" style="opacity:${locked?0.3:1}">
+                <div style="font-size:10px">${labels[k]} Lv.${devLvl[k]}</div>
+                <button ${locked||devLvl[k]>=5||energy<cost||isEditMode?'disabled':''} onclick="dev('${k}')">${devLvl[k]>=5?'MAX':cost.toLocaleString()}</button>
+            </div>`;
         });
         document.getElementById('lv-click').textContent = `Lv.${cLvl}`;
         document.getElementById('lv-auto').textContent = `Lv.${aLvl}`;
-        const cCost = Math.floor(50 * Math.pow(1.5, cLvl)), aCost = Math.floor(20 * Math.pow(1.3, aLvl));
-        document.getElementById('btn-click').textContent = cCost.toLocaleString() + " STAR";
-        document.getElementById('btn-auto').textContent = aCost.toLocaleString() + " STAR";
-        document.getElementById('btn-click').disabled = energy < cCost || isEditMode;
-        document.getElementById('btn-auto').disabled = energy < aCost || isEditMode;
-
-        const root = document.documentElement;
-        root.style.setProperty('--atmo-color', `rgba(100, 200, 255, ${devLvl.atmo * 0.15})`);
+        document.getElementById('btn-click').textContent = Math.floor(50*Math.pow(1.5, cLvl)).toLocaleString();
+        document.getElementById('btn-auto').textContent = Math.floor(20*Math.pow(1.3, aLvl)).toLocaleString();
+        
+        document.documentElement.style.setProperty('--atmo-color', `rgba(100, 220, 255, ${devLvl.atmo * 0.15})`);
         document.getElementById('ocean-layer').style.opacity = devLvl.ocean / 5;
-        document.querySelectorAll('.island').forEach(isl => {
-            isl.querySelectorAll('.city-light').forEach(l => l.style.opacity = devLvl.civ * 0.2);
-        });
-        document.getElementById('mode-hint').textContent = isEditMode ? "EDITING MODE: PLACE ISLANDS" : "IDLE MODE: COLLECT STARS";
+        document.querySelectorAll('.city-light').forEach(l => l.style.opacity = devLvl.civ * 0.2);
+        
+        document.getElementById('arrow-left').classList.toggle('unlocked', currentP > 1);
+        document.getElementById('arrow-right').classList.toggle('unlocked', currentP < unlockedP);
     }
 
     setInterval(() => { if(aLvl > 0 && !isEditMode){ energy += (aLvl * mult) / 10; updateUI(); } }, 100);
-    document.addEventListener('keydown', (e) => { if(e.key === '9') { energy += 100000; updateUI(); } });
+    document.addEventListener('keydown', (e) => { if(e.key === '9') { energy += 50000; updateUI(); } });
     updateUI();
 </script>
 </body>
